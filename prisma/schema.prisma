@@ -1,0 +1,159 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // <--- Mudamos para PostgreSQL
+  url      = env("DATABASE_URL")
+}
+
+// Enums para garantir os tipos corretos no banco
+enum Role {
+  ADMIN
+  COORDINATOR
+  TEACHER
+  STUDENT
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  ESSAY
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(TEACHER)
+  avatar    String?
+  createdAt DateTime @default(now())
+
+  classesTaught Class[]
+  createdExams  Exam[]
+}
+
+model Class {
+  id        String   @id @default(uuid())
+  name      String
+  grade     String
+  year      Int
+  createdAt DateTime @default(now())
+
+  teacherId String
+  teacher   User      @relation(fields: [teacherId], references: [id])
+  
+  students  Student[]
+  exams     Exam[]
+  carometers Carometer[]
+}
+
+model Student {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  nickname     String?
+  photo        String?
+  photoConsent Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  classId      String
+  class        Class    @relation(fields: [classId], references: [id])
+
+  submissions  ExamSubmission[]
+  assessments  CarometerAssessment[]
+}
+
+model Question {
+  id            String       @id @default(uuid())
+  type          QuestionType
+  content       String
+  options       Json?        // <--- AGORA É JSON (Aceita a lista de opções)
+  correctAnswer String
+  tags          String[]     // <--- AGORA É ARRAY (Aceita as tags separadas)
+  difficulty    Difficulty
+  subject       String
+  createdAt     DateTime     @default(now())
+
+  exams         ExamQuestion[]
+}
+
+model Exam {
+  id               String   @id @default(uuid())
+  title            String
+  description      String?
+  timeLimit        Int?
+  shuffleQuestions Boolean  @default(false)
+  shuffleOptions   Boolean  @default(false)
+  startDate        DateTime
+  endDate          DateTime
+  createdAt        DateTime @default(now())
+
+  classId          String
+  class            Class    @relation(fields: [classId], references: [id])
+  
+  createdById      String
+  createdBy        User     @relation(fields: [createdById], references: [id])
+
+  questions        ExamQuestion[]
+  submissions      ExamSubmission[]
+}
+
+model ExamQuestion {
+  examId     String
+  questionId String
+  exam       Exam     @relation(fields: [examId], references: [id])
+  question   Question @relation(fields: [questionId], references: [id])
+
+  @@id([examId, questionId])
+}
+
+model Carometer {
+  id          String   @id @default(uuid())
+  date        DateTime
+  createdAt   DateTime @default(now())
+  
+  classId     String
+  class       Class    @relation(fields: [classId], references: [id])
+  
+  assessments CarometerAssessment[]
+}
+
+model CarometerAssessment {
+  id             String   @id @default(uuid())
+  attendance     Int
+  participation  Int
+  responsibility Int
+  sociability    Int
+  comments       String?
+  status         String
+  
+  carometerId    String
+  carometer      Carometer @relation(fields: [carometerId], references: [id])
+  
+  studentId      String
+  student        Student   @relation(fields: [studentId], references: [id])
+}
+
+model ExamSubmission {
+  id          String    @id @default(uuid())
+  answers     Json      // <--- JSON para as respostas também
+  score       Float?
+  status      String
+  startedAt   DateTime
+  submittedAt DateTime?
+  
+  examId      String
+  exam        Exam      @relation(fields: [examId], references: [id])
+  
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id])
+}
